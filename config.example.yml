@@ -1,0 +1,329 @@
+# Основная конфигурация системы Freelance Leads Monitor
+# Все секреты и токены хранятся исключительно в .env!
+
+storage:
+  db_path: "data/jobs.db"
+
+web:
+  host: "0.0.0.0"
+  port: 8086
+
+polling:
+  interval_seconds: 180  # базовый интервал цикла опроса (сек)
+  vacancies_interval_seconds: 1800  # интервал опроса вакансий (сек, дефолт 30 минут)
+  kwork_interval: 180    # секунды
+  fl_interval: 180       # секунды
+  initial_backfill: true # при холодном старте опрашивать 3-5 страниц
+
+collectors:
+  kwork:
+    base_url: "https://kwork.ru"
+    category_ids:
+      - 11  # Разработка и IT (включает подкатегории: боты, скрипты, бэкенд, сервера)
+    max_pages: 5  # Глубина пагинации по категории (по 12 проектов на страницу)
+    include_all_pages: 3  # Общая лента биржи для выявления кросс-дисциплинарных лидов
+  fl_ru:
+    rss_url: "https://www.fl.ru/rss/all.xml"
+  freelance_ru:
+    base_url: "https://freelance.ru"
+    categories:
+      - 4    # Веб-разработка и IT
+      - 724  # ИИ и Нейросети
+    normal_pages: 2
+    backfill_pages: 4
+  pchel_net:
+    base_url: "https://pchel.net"
+    usd_rate: 95.0
+    normal_pages: 1
+    backfill_pages: 3
+  habr_career:
+    rss_url: "https://career.habr.com/vacancies/rss"
+    enabled: true
+    queries:
+      - "python"
+      - "ai"
+  avito:
+    base_url: "https://www.avito.ru"
+    enabled: true
+    feed_urls: []
+    search_queries:
+      - "moskva/vakansii"
+  hh_ru:
+    base_url: "https://api.hh.ru"
+    enabled: true
+    days: 30
+    area: null
+    work_format: []
+    max_pages: 2
+    per_page: 50
+    queries:
+      - 'NAME:(AI OR ИИ) AND NAME:(инженер OR engineer OR разработчик OR developer)'
+      - 'NAME:(junior OR джуниор OR стажер OR стажёр OR intern OR middle OR мидл) AND NAME:(AI OR ИИ OR LLM OR ML OR нейросет*)'
+      - 'NAME:(ML OR "machine learning" OR "машинное обучение") AND NAME:(инженер OR engineer OR разработчик OR developer OR стажер OR стажёр OR middle OR мидл)'
+      - 'NAME:(LLM OR RAG OR GPT OR "AI agent" OR "AI-агент")'
+      - 'NAME:(Python OR "AI engineer" OR "AI разработчик")'
+      - 'NAME:"computer vision" OR NAME:"компьютерное зрение" OR NAME:"CV"'
+      - 'NAME:(промпт-инженер OR "prompt engineer" OR "AI-ассистент")'
+      - 'Python AND (LLM OR RAG OR "AI-агент" OR "AI agent" OR Whisper)'
+      - 'Python AND (FastAPI OR aiogram OR "Telegram") AND (автоматизац* OR бот*)'
+    drop_title: 'senior|сеньор|\blead\b|тимлид|team lead|ведущ|старш|principal|head of|руководител|архитектор|architect'
+    junior_title: 'junior|джуниор|\bджун\b|стаж[её]р|стажировк|\bintern\b|\binternship\b|\btrainee\b|начинающ|младш'
+    drop_experience:
+      - 'От 3 до 6 лет'
+      - 'Более 6 лет'
+    stop_title_hard:
+      - '\bsmm\b'
+      - 'копирайт'
+      - 'сбор\w* данных'
+      - 'разметчик|разметк\w+ данных|ai[- ]?тренер|ai trainer'
+    stop_title_soft:
+      - 'продаж|\bsales\b|продавец'
+      - 'маркетолог|маркетинг|marketing'
+      - 'наставник|куратор|тренер|преподав|менторств|\bкурс(?:ы|ов|а|е|у)?\b|школ|обучени\w*\s+(?:нейросет|ии\b|ai\b|персонал|сотрудник)'
+      - 'системн\w+ администратор|администриров'
+      - 'робот|\brobot'
+    engineering_marker: 'инженер|engineer|разработчик|developer|программист|\bml\b|\bllm\b|\brag\b'
+    non_it_enabled: true
+    non_it_area: 1  # HH.ru region ID
+    non_it_salary: 70000  # Минимальная зарплата прикладных вакансий
+    non_it_queries:
+      - 'ЧПУ'
+      - 'станок ЧПУ'
+      - 'модульный ремонт OR "ремонт телефонов" OR "ремонт ноутбуков"'
+      - 'постамат OR "сервисный техник"'
+      - '"trade-in" OR "входной контроль" OR "тестирование техники"'
+      - 'helpdesk OR эникей'
+
+filter:
+  min_budget: 10000
+  quick_min_budget: 2000  # Минимальный бюджет быстрых заказов (Quick Wins)
+  allow_quick_orders: true  # Разрешать точечные микро-заказы (скрипты, парсеры, доработки)
+  hot_score_threshold: 7  # Порог скора (1-10) для отправки в Telegram (Tier 1)
+  vacancy_hot_score_threshold: 7  # Порог скора (1-10) для вакансий (снижен до 7 для активного потока)
+  vacancy_min_salary: 80000  # Минимальная зарплата вакансии (₽)
+  vacancy_allow_negotiable: true  # Разрешать вакансии с неуказанной зарплатой (по договоренности)
+
+  # Черный список стоп-слов (отсев мусора и студенческих работ)
+  stop_words:
+    - "диплом"
+    - "дипломная"
+    - "дипломный"
+    - "студент"
+    - "курсовая"
+    - "курсовой проект"
+    - "реферат"
+    - "контрольная работа"
+    - "контрольные работы"
+    - "студенческая работа"
+    - "лабораторная работа"
+    - "1с-программист"
+    - "программист 1с"
+    - "битрикс-сайт"
+    - "tilda"
+    - "тильда"
+    - "wordpress"
+    - "вордпресс"
+    - "верстка сайта"
+    - "верстку сайта"
+    - "дизайн"
+    - "дизайнер"
+    - "ui/ux"
+    - "ux/ui"
+    - "веб-дизайн"
+    - "figma"
+    - "фигма"
+    - "дизайн логотип"
+    - "дизайн баннер"
+    - "дизайн карточек"
+    - "дизайн полиграфи"
+    - "seo-продвижение"
+    - "сео-продвижение"
+    - "копирайтинг"
+    - "рерайтинг"
+    - "таргетированная реклама"
+    - "накрутка"
+    - "накрутк"
+    - "написать отзыв"
+    - "купить отзывы"
+    - "накрутка лайков"
+    - "antigate"
+    - "2captcha"
+    - "rucaptcha"
+    - "рукапча"
+
+  # Белый список ключевых слов (наш профиль и стек)
+  keywords:
+    # Python и Бэкенд
+    - "python"
+    - "питон"
+    - "fastapi"
+    - "django"
+    - "flask"
+    - "asyncio"
+    - "celery"
+    - "redis"
+    - "postgresql"
+    - "postgres"
+    - "docker"
+    - "микросервис"
+    - "webhook"
+    - "вебхук"
+    - "api"
+    - "интеграци"
+    - "автоматизац"
+
+    # Telegram и Боты
+    - "бот"
+    - "telegram"
+    - "телеграм"
+    - "aiogram"
+    - "чат-бот"
+    - "чат бот"
+
+    # B2B, CRM, ERP и Платежи
+    - "crm"
+    - "битрикс24"
+    - "bitrix24"
+    - "amocrm"
+    - "амосрм"
+    - "мойсклад"
+    - "moysklad"
+    - "planfix"
+    - "планфикс"
+    - "юкасса"
+    - "robokassa"
+    - "cloudpayments"
+    - "эквайринг"
+    - "платеж"
+    - "stars"
+    - "whatsapp"
+    - "green api"
+    - "wazzup"
+    - "google sheets"
+    - "гугл таблиц"
+
+    # AI, LLM, RAG, ML и Голосовые технологии
+    - "ai"
+    - "ml"
+    - "agent"
+    - "agentic"
+    - "агент"
+    - "llm"
+    - "ии"
+    - "нейросет"
+    - "генеративн"
+    - "ассистент"
+    - "база знаний"
+    - "базу знаний"
+    - "rag"
+    - "qdrant"
+    - "chromadb"
+    - "langchain"
+    - "llamaindex"
+    - "whisper"
+    - "транскрибац"
+    - "стенограмм"
+    - "голосов"
+    - "tts"
+    - "stt"
+    - "распознавание речи"
+    - "deepseek"
+    - "ollama"
+    - "vllm"
+
+    # Отчетность, документы и Data Processing
+    - "pdf"
+    - "weasyprint"
+    - "reportlab"
+    - "excel"
+    - "openpyxl"
+    - "pandas"
+    - "выгрузк"
+    - "отчет"
+
+    # Компьютерное зрение и OCR
+    - "ocr"
+    - "распознавание текста"
+    - "tesseract"
+    - "easyocr"
+    - "компьютерное зрение"
+    - "computer vision"
+    - "cv"
+    - "opencv"
+    - "yolo"
+
+    # AI-Native, Vibe Coding и Автоматизация
+    - "vibe coding"
+    - "вайбкодинг"
+    - "вайб-кодинг"
+    - "ai-native"
+    - "ai-first"
+    - "prompt engineer"
+    - "промпт-инженер"
+    - "automation engineer"
+    - "инженер ии"
+    - "инженер ai"
+
+    # Десктоп и GUI
+    - "pyqt"
+    - "pyside"
+    - "flet"
+    - "tauri"
+    - "gui"
+    - "десктоп"
+
+llm:
+  provider: "hybrid"  # "hybrid" (Mistral первичный анализ -> Antigravity генерация отклика по требованию), "antigravity", "mistral"
+  antigravity:
+    binary: "agy"
+    model: "gemini-3.8-flash-medium"
+    effort: "medium"  # Уровень рассуждений: low | medium | high | xhigh | max (пользователь задает сам)
+    timeout_seconds: 180.0
+  mistral:
+    active_model: "ministral-14b-latest"  # Выбор модели: "ministral-14b-latest" или "ministral-8b-latest"
+    # Лимиты по моделям (проверено по официальным заголовкам x-ratelimit API Mistral)
+    models:
+      ministral-8b-latest:
+        rpm_limit: 150         # Официальный лимит API: 188 RPM (625k TPM)
+        max_concurrency: 4     # Параллельные запросы
+        timeout_seconds: 40.0  # Таймаут запроса
+        retry_attempts: 3      # Попытки ретрая при 429 / 5xx
+        retry_min_wait: 2.0    # Начальная пауза (сек)
+        retry_max_wait: 8.0    # Максимальная пауза (сек)
+      ministral-14b-latest:
+        rpm_limit: 25          # Официальный лимит API: 30 RPM (937.5k TPM)
+        max_concurrency: 2     # Параллельные запросы
+        timeout_seconds: 60.0  # Таймаут запроса
+        retry_attempts: 3      # Попытки ретрая при 429 / 5xx
+        retry_min_wait: 2.0    # Начальная пауза (сек)
+        retry_max_wait: 10.0   # Максимальная пауза (сек)
+
+prompts:
+  developer_profile:
+    name: "Developer Name"
+    username: "@your_handle"
+    email: "your_email@example.com"
+    phone: "+70000000000"
+    level: "Junior+ / Middle"
+    specialization: "Python Developer / AI Automation Engineer"
+    min_budget: 10000
+    hourly_rate_rub: 1000
+
+  projects_dossier:
+    - name: "Example Project"
+      stack: "Python 3.12, FastAPI, PostgreSQL, Docker"
+      highlights: "Describe key technical achievements and measurable results here."
+      use_for: "Backend APIs, automation pipelines, integrations"
+
+  rules:
+    strict_no_em_dash: true
+    preview_rule_140_chars: true
+    cold_start_strategy: true
+    no_ai_cliches: true
+
+  templates:
+    analysis_system_prompt: ""
+    proposal_prompt_template: ""
+    vacancy_analysis_system_prompt: ""
+    vacancy_cover_letter_prompt_template: ""
+    non_it_cover_letter_template: ""
